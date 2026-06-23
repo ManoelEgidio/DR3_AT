@@ -1,0 +1,53 @@
+DOCUMENTAÇÃO DO PROJETO MUSIC STREAMING
+
+1. Objetivo
+
+O sistema implementa uma API REST para um serviço de streaming de música. Ele permite criar contas, cadastrar e favoritar músicas, organizar playlists, contratar uma assinatura e autorizar transações conforme regras antifraude. A persistência utiliza o banco H2 e o projeto foi desenvolvido com Spring Boot.
+
+2. Padrões de projeto e princípios SOLID
+
+Padrões de projeto oferecem soluções conhecidas para problemas recorrentes. Eles tornam as responsabilidades mais claras, reduzem o acoplamento e facilitam a reutilização e a evolução do software. Neste projeto, Repository separa o domínio dos detalhes do banco de dados. Strategy representa cada regra antifraude por meio da interface FraudRule. Injeção de Dependência conecta implementações às abstrações.
+
+O padrão Strategy é comportamental porque define como componentes colaboram durante a autorização. BillingService percorre as estratégias disponíveis sem conhecer os detalhes internos de cada regra. Uma nova regra pode ser adicionada como uma nova implementação, sem modificar o serviço autorizador.
+
+SOLID está presente na separação de responsabilidades entre controladores, serviços de aplicação, domínio e infraestrutura. As classes dependem de interfaces de repositório. FraudRule atende ao princípio aberto e fechado, pois aceita extensão sem alteração do código existente. Suas implementações são substituíveis e a interface é pequena e específica. A injeção pelo construtor aplica inversão de dependência.
+
+3. Domain-Driven Design
+
+DDD auxilia no controle da complexidade ao aproximar o código do vocabulário do negócio. O design estratégico divide o sistema em contextos delimitados e define seus relacionamentos. O design tático concretiza essa divisão com entidades, objetos de valor, agregados, serviços de domínio e repositórios.
+
+O subdomínio principal é Assinaturas e Pagamentos, pois concentra contratação, autorização e antifraude. Catálogo e Playlists são subdomínios de suporte. Contas e a persistência H2 exercem funções genéricas de identificação e armazenamento.
+
+Os contextos delimitados são Contas, Catálogo, Playlists e Assinaturas/Pagamentos. Cada contexto mantém seu próprio modelo e vocabulário. A linguagem ubíqua aparece em nomes como UserAccount, Song, Playlist, Subscription, Transaction, CreditCard, activatePlan, favoriteSong e authorize.
+
+4. Mapa de contextos
+
+Contas fornece a identidade do usuário para Playlists e Assinaturas/Pagamentos em uma relação Customer-Supplier. Catálogo fornece a identidade das músicas para Contas, na operação de favorito, e para Playlists, na inclusão de faixas. Esses contextos cooperam em uma relação Partnership para manter referências válidas.
+
+Assinaturas/Pagamentos protege seu domínio por uma Camada Anticorrupção representada pelo serviço BillingService e pelas interfaces de repositório. As representações HTTP são convertidas em objetos do domínio antes da execução das regras. Assim, formatos externos não contaminam o modelo interno.
+
+Representação textual do Context Map:
+
+CONTAS -- Customer-Supplier --> ASSINATURAS/PAGAMENTOS
+CONTAS -- Customer-Supplier --> PLAYLISTS
+CATÁLOGO -- Partnership --> CONTAS/FAVORITOS
+CATÁLOGO -- Partnership --> PLAYLISTS
+API REST -- Camada Anticorrupção --> ASSINATURAS/PAGAMENTOS
+
+Outras tecnologias poderiam integrar os contextos. REST é adequado à comunicação síncrona atual. Eventos assíncronos, por exemplo ContaCriada e AssinaturaAtivada, poderiam reduzir acoplamento em uma implantação distribuída. gRPC seria uma opção para comunicação interna de baixa latência. A API REST adotada funciona como contrato estável entre clientes e serviços.
+
+5. Entidades, objetos de valor e agregados
+
+UserAccount, Song, Playlist, Subscription e Transaction são entidades porque possuem identidade própria e ciclo de vida. Email, Money e CreditCard são objetos de valor porque são definidos por seus atributos, são imutáveis e validam suas próprias invariantes.
+
+UserAccount é raiz do agregado de conta e controla favoritos. Playlist é raiz de seu agregado e impede duplicidade de músicas. Subscription é raiz do agregado de assinatura e mantém plano, estado e cartão. Transaction registra uma autorização aceita. Cada agregado possui um UUID único e protege suas regras por métodos de intenção clara, evitando um modelo anêmico.
+
+BillingService é um serviço de domínio/aplicação que coordena a regra de plano único, busca o histórico e executa as estratégias antifraude. StreamingService coordena operações que atravessam referências entre contextos, preservando os limites dos agregados.
+
+6. Regras de negócio
+
+Um usuário pode manter somente um plano ativo. A criação de CreditCard rejeita cartão com formato inválido ou expirado. A autorização rejeita cartão inativo. A quarta transação dentro de dois minutos é rejeitada por alta frequência. A terceira transação com mesmo valor e comerciante dentro de dois minutos é rejeitada por duplicidade. Todas as regras usam o horário informado na tentativa, permitindo comportamento determinístico e testes automatizados.
+
+7. Manutenção e evolução
+
+A organização por contexto evita uma grande camada de serviços sem limites claros. Interfaces com nomes que revelam intenção documentam o comportamento esperado. Repositórios isolam JPA, e objetos de valor centralizam validações. Para acrescentar uma regra antifraude, basta implementar FraudRule e registrar a classe como componente Spring. Essa estrutura reduz efeitos colaterais e permite evolução independente dos contextos.

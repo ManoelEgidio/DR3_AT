@@ -1,0 +1,2 @@
+package br.edu.infnet.musicstreaming.billing.domain;import java.time.*;import java.util.*;
+public final class BillingRepositories{private BillingRepositories(){}public interface Subscriptions{Subscription save(Subscription s);Optional<Subscription> findByUserIdAndActiveTrue(UUID userId);}public interface Transactions{Transaction save(Transaction t);List<Transaction> findByUserIdAndAuthorizedTrueAndOccurredAtAfter(UUID userId,Instant since);}}

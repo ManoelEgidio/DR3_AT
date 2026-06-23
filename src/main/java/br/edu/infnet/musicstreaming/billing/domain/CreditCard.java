@@ -1,0 +1,2 @@
+package br.edu.infnet.musicstreaming.billing.domain; import jakarta.persistence.Embeddable;import java.time.YearMonth;
+@Embeddable public record CreditCard(String lastFourDigits,YearMonth expiration,boolean active){public CreditCard{if(lastFourDigits==null||!lastFourDigits.matches("\\d{4}"))throw new IllegalArgumentException("Cartão de crédito inválido");if(expiration==null||expiration.isBefore(YearMonth.now()))throw new IllegalArgumentException("Cartão de crédito expirado");}}
